@@ -28,7 +28,7 @@ describes how to set up the MySQL CDC connector to run SQL queries against MySQL
 
 | Datasource |                                                                  Supported versions                                                                  |          Driver          |               Url                |                                Maven                                 |
 |------------|------------------------------------------------------------------------------------------------------------------------------------------------------|--------------------------|----------------------------------|----------------------------------------------------------------------|
-| MySQL      | <li> [MySQL](https://dev.mysql.com/doc): 5.5, 5.6, 5.7, 8.0.x </li><li> [RDS MySQL](https://www.alibabacloud.com/help/en/rds/apsaradb-rds-for-mysql/): 5.6, 5.7, 8.0.x </li> | com.mysql.cj.jdbc.Driver | jdbc:mysql://localhost:3306/test | https://mvnrepository.com/artifact/mysql/mysql-connector-java/8.0.28 |
+| MySQL      | <li> [MySQL](https://dev.mysql.com/doc): 5.5, 5.6, 5.7, 8.0.x, 8.4.x (Tagged GTID tested on 8.4.13) </li><li> [RDS MySQL](https://www.alibabacloud.com/help/en/rds/apsaradb-rds-for-mysql/): 5.6, 5.7, 8.0.x </li> | com.mysql.cj.jdbc.Driver | jdbc:mysql://localhost:3306/test | https://mvnrepository.com/artifact/mysql/mysql-connector-java/8.0.28 |
 
 ## Using Dependency
 
@@ -151,6 +151,20 @@ show variables where variable_name in ('log_bin', 'binlog_format', 'binlog_row_i
 +--------------------------+----------------+  
      
 ```
+
+### MySQL 8.4 Tagged GTID
+
+MySQL-CDC supports MySQL 8.4 Tagged GTIDs, including GTID position parsing and comparison during
+startup, incremental snapshot watermark checks, streaming, and checkpoint restore. The Docker
+integration tests cover MySQL 8.4.13 on a standalone server and a three-member single-primary
+InnoDB Cluster. The cluster test also promotes a new primary and verifies that a Tagged GTID write
+replicates to a secondary.
+
+GTID-based operation requires GTID mode to be enabled on the source (`gtid_mode=ON`). Tagged GTIDs
+are handled automatically; no connector option is required.
+
+The connector reads from the host configured in `url`. A primary switch does not change that URL;
+automatic JDBC host failover is not provided by this connector.
 
 
 ### Notes

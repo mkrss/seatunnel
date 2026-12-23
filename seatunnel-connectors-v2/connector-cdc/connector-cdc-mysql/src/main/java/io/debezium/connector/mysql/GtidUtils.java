@@ -37,9 +37,16 @@ public class GtidUtils {
      */
     public static GtidSet fixRestoredGtidSet(GtidSet serverGtidSet, GtidSet restoredGtidSet) {
         Map<String, GtidSet.UUIDSet> newSet = new HashMap<>();
-        serverGtidSet.getUUIDSets().forEach(uuidSet -> newSet.put(uuidSet.getUUID(), uuidSet));
+        serverGtidSet
+                .getUUIDSets()
+                .forEach(
+                        uuidSet ->
+                                newSet.put(
+                                        GtidSet.tsidKey(uuidSet.getUUID(), uuidSet.getTag()),
+                                        uuidSet));
         for (GtidSet.UUIDSet uuidSet : restoredGtidSet.getUUIDSets()) {
-            GtidSet.UUIDSet serverUuidSet = newSet.get(uuidSet.getUUID());
+            String key = GtidSet.tsidKey(uuidSet.getUUID(), uuidSet.getTag());
+            GtidSet.UUIDSet serverUuidSet = newSet.get(key);
             if (serverUuidSet != null) {
                 long restoredIntervalEnd = getIntervalEnd(uuidSet);
                 List<com.github.shyiko.mysql.binlog.GtidSet.Interval> newIntervals =
@@ -57,12 +64,12 @@ public class GtidUtils {
                     }
                 }
                 newSet.put(
-                        uuidSet.getUUID(),
+                        key,
                         new GtidSet.UUIDSet(
                                 new com.github.shyiko.mysql.binlog.GtidSet.UUIDSet(
-                                        uuidSet.getUUID(), newIntervals)));
+                                        uuidSet.getUUID(), uuidSet.getTag(), newIntervals)));
             } else {
-                newSet.put(uuidSet.getUUID(), uuidSet);
+                newSet.put(GtidSet.tsidKey(uuidSet.getUUID(), uuidSet.getTag()), uuidSet);
             }
         }
         return new GtidSet(newSet);
@@ -74,10 +81,16 @@ public class GtidUtils {
      */
     public static GtidSet mergeGtidSetInto(GtidSet base, GtidSet toMerge) {
         Map<String, GtidSet.UUIDSet> newSet = new HashMap<>();
-        base.getUUIDSets().forEach(uuidSet -> newSet.put(uuidSet.getUUID(), uuidSet));
+        base.getUUIDSets()
+                .forEach(
+                        uuidSet ->
+                                newSet.put(
+                                        GtidSet.tsidKey(uuidSet.getUUID(), uuidSet.getTag()),
+                                        uuidSet));
         for (GtidSet.UUIDSet uuidSet : toMerge.getUUIDSets()) {
-            if (!newSet.containsKey(uuidSet.getUUID())) {
-                newSet.put(uuidSet.getUUID(), uuidSet);
+            String key = GtidSet.tsidKey(uuidSet.getUUID(), uuidSet.getTag());
+            if (!newSet.containsKey(key)) {
+                newSet.put(key, uuidSet);
             }
         }
         return new GtidSet(newSet);

@@ -30,6 +30,7 @@
 
     <properties>
         <debezium.version>1.9.8.Final</debezium.version>
+        <mysql-binlog-connector.version>0.41.2</mysql-binlog-connector.version>
     </properties>
 
     <dependencyManagement>
@@ -91,7 +92,16 @@
                     <groupId>mysql</groupId>
                     <artifactId>mysql-connector-java</artifactId>
                 </exclusion>
+                <exclusion>
+                    <groupId>com.zendesk</groupId>
+                    <artifactId>mysql-binlog-connector-java</artifactId>
+                </exclusion>
             </exclusions>
+        </dependency>
+        <dependency>
+            <groupId>io.debezium</groupId>
+            <artifactId>mysql-binlog-connector-java</artifactId>
+            <version>${mysql-binlog-connector.version}</version>
         </dependency>
         <dependency>
             <groupId>org.apache.seatunnel</groupId>

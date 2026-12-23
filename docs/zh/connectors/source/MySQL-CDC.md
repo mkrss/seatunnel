@@ -27,7 +27,7 @@ MySQL CDC连接器允许从MySQL数据库读取快照和增量数据. 本文档�
 
 | 数据源 |                                                                  支持的版本                                                                  |          Driver          |               Url                |                                Maven                                 |
 |------------|------------------------------------------------------------------------------------------------------------------------------------|--------------------------|----------------------------------|----------------------------------------------------------------------|
-| MySQL      | <li> [MySQL](https://dev.mysql.com/doc): 5.5, 5.6, 5.7, 8.0.x </li><li> [RDS MySQL](https://help.aliyun.com/zh/rds/apsaradb-rds-for-mysql/): 5.6, 5.7, 8.0.x </li> | com.mysql.cj.jdbc.Driver | jdbc:mysql://localhost:3306/test | https://mvnrepository.com/artifact/mysql/mysql-connector-java/8.0.28 |
+| MySQL      | <li> [MySQL](https://dev.mysql.com/doc): 5.5, 5.6, 5.7, 8.0.x, 8.4.x（Tagged GTID 已在 8.4.13 上测试） </li><li> [RDS MySQL](https://help.aliyun.com/zh/rds/apsaradb-rds-for-mysql/): 5.6, 5.7, 8.0.x </li> | com.mysql.cj.jdbc.Driver | jdbc:mysql://localhost:3306/test | https://mvnrepository.com/artifact/mysql/mysql-connector-java/8.0.28 |
 
 ## 依赖
 
@@ -150,6 +150,17 @@ show variables where variable_name in ('log_bin', 'binlog_format', 'binlog_row_i
 +--------------------------+----------------+  
      
 ```
+
+### MySQL 8.4 Tagged GTID
+
+MySQL-CDC 支持 MySQL 8.4 Tagged GTID，包括启动时的 GTID 位点解析与比较、增量快照水位线判断、
+Binlog 增量读取和 checkpoint 恢复。Docker 集成测试覆盖独立 MySQL 8.4.13 和三节点单主 InnoDB
+Cluster；集群用例还会提升新的 primary，并验证 Tagged GTID 写入已复制到 secondary。
+
+基于 GTID 的运行要求源库开启 GTID 模式（`gtid_mode=ON`）。Tagged GTID 会自动处理，无需额外连接器参数。
+
+连接器从 `url` 配置指定的主机读取数据。primary 切换不会自动修改该 URL；连接器本身不提供 JDBC
+主机地址自动故障切换。
 
 
 ### 提示

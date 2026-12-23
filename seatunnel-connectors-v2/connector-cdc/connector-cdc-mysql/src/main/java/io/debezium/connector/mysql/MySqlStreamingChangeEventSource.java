@@ -31,6 +31,8 @@ import com.github.shyiko.mysql.binlog.event.EventHeader;
 import com.github.shyiko.mysql.binlog.event.EventHeaderV4;
 import com.github.shyiko.mysql.binlog.event.EventType;
 import com.github.shyiko.mysql.binlog.event.GtidEventData;
+import com.github.shyiko.mysql.binlog.event.GtidTaggedEventData;
+import com.github.shyiko.mysql.binlog.event.MySqlGtid;
 import com.github.shyiko.mysql.binlog.event.QueryEventData;
 import com.github.shyiko.mysql.binlog.event.RotateEventData;
 import com.github.shyiko.mysql.binlog.event.RowsQueryEventData;
@@ -40,6 +42,7 @@ import com.github.shyiko.mysql.binlog.event.WriteRowsEventData;
 import com.github.shyiko.mysql.binlog.event.deserialization.EventDataDeserializationException;
 import com.github.shyiko.mysql.binlog.event.deserialization.EventDeserializer;
 import com.github.shyiko.mysql.binlog.event.deserialization.GtidEventDataDeserializer;
+import com.github.shyiko.mysql.binlog.event.deserialization.GtidTaggedEventDataDeserializer;
 import com.github.shyiko.mysql.binlog.io.ByteArrayInputStream;
 import com.github.shyiko.mysql.binlog.network.AuthenticationException;
 import com.github.shyiko.mysql.binlog.network.DefaultSSLSocketFactory;
@@ -326,6 +329,8 @@ public class MySqlStreamingChangeEventSource
         eventDeserializer.setEventDataDeserializer(EventType.STOP, new StopEventDataDeserializer());
         eventDeserializer.setEventDataDeserializer(EventType.GTID, new GtidEventDataDeserializer());
         eventDeserializer.setEventDataDeserializer(
+                EventType.GTID_TAGGED, new GtidTaggedEventDataDeserializer());
+        eventDeserializer.setEventDataDeserializer(
                 EventType.WRITE_ROWS,
                 new RowDeserializers.WriteRowsDeserializer(tableMapEventByTableId));
         eventDeserializer.setEventDataDeserializer(
@@ -555,10 +560,10 @@ public class MySqlStreamingChangeEventSource
     }
 
     /**
-     * Handle the supplied event with a {@link GtidEventData} that signals the beginning of a GTID
-     * transaction. We don't yet know whether this transaction contains any events we're interested
-     * in, but we have to record it so that we know the position of this event and know we've
-     * processed the binlog to this point.
+     * Handle the supplied event with a GTID event that signals the beginning of a GTID transaction.
+     * We don't yet know whether this transaction contains any events we're interested in, but we
+     * have to record it so that we know the position of this event and know we've processed the
+     * binlog to this point.
      *
      * <p>Note that this captures the current GTID and complete GTID set, regardless of whether the
      * connector is the GTID set upon connection. We do this because we actually want to capture all
@@ -570,13 +575,22 @@ public class MySqlStreamingChangeEventSource
      */
     protected void handleGtidEvent(MySqlOffsetContext offsetContext, Event event) {
         LOGGER.debug("GTID transaction: {}", event);
-        GtidEventData gtidEvent = unwrapData(event);
-        String gtid = gtidEvent.getGtid();
+        EventData eventData = unwrapData(event);
+        MySqlGtid mySqlGtid;
+        if (eventData instanceof GtidEventData) {
+            mySqlGtid = ((GtidEventData) eventData).getMySqlGtid();
+        } else if (eventData instanceof GtidTaggedEventData) {
+            mySqlGtid = ((GtidTaggedEventData) eventData).getMySqlGtid();
+        } else {
+            throw new IllegalArgumentException(
+                    "Unexpected MySQL GTID event data type: " + eventData.getClass().getName());
+        }
+        String gtid = mySqlGtid.toString();
         gtidSet.add(gtid);
         offsetContext.startGtid(gtid, gtidSet.toString()); // rather than use the client's GTID set
         ignoreDmlEventByGtidSource = false;
         if (gtidDmlSourceFilter != null && gtid != null) {
-            String uuid = gtid.trim().substring(0, gtid.indexOf(":"));
+            String uuid = mySqlGtid.getServerId().toString();
             if (!gtidDmlSourceFilter.test(uuid)) {
                 ignoreDmlEventByGtidSource = true;
             }
@@ -1134,6 +1148,9 @@ public class MySqlStreamingChangeEventSource
             // The server is using GTIDs, so enable the handler ...
             eventHandlers.put(
                     EventType.GTID, (event) -> handleGtidEvent(effectiveOffsetContext, event));
+            eventHandlers.put(
+                    EventType.GTID_TAGGED,
+                    (event) -> handleGtidEvent(effectiveOffsetContext, event));
 
             // Now look at the GTID set from the server and what we've previously seen ...
             GtidSet availableServerGtidSet = new GtidSet(availableServerGtidStr);

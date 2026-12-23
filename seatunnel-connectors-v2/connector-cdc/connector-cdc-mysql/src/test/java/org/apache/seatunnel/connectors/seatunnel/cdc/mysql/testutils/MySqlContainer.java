@@ -63,7 +63,7 @@ public class MySqlContainer extends JdbcDatabaseContainer<MySqlContainer> {
     @Override
     protected void configure() {
         optionallyMapResourceParameterAsVolume(
-                MY_CNF_CONFIG_OVERRIDE_PARAM_NAME, "/etc/mysql/", "mysql-default-conf");
+                MY_CNF_CONFIG_OVERRIDE_PARAM_NAME, "/etc/mysql/conf.d/", "mysql-default-conf");
 
         if (parameters.containsKey(SETUP_SQL_PARAM_NAME)) {
             copyResourceToInitDirectory(parameters.get(SETUP_SQL_PARAM_NAME));

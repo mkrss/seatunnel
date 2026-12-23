@@ -57,7 +57,6 @@ symbolic-links=0
 # Server ID is required, but this will vary on production systems
 server-id         = 223344
 log_bin           = mysql-bin
-expire_logs_days  = 1
 binlog_format     = row
 
 # ----------------------------------------------
